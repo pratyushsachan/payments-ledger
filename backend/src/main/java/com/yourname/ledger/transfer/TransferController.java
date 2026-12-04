@@ -21,10 +21,14 @@ public class TransferController {
     }
 
     @PostMapping
-    public ResponseEntity<TransferResponse> create(Authentication auth,
-                                                   @Valid @RequestBody CreateTransferRequest req) {
+    public ResponseEntity<TransferResponse> create(
+            Authentication auth,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody CreateTransferRequest req) {
+
         UUID callerId = UUID.fromString(auth.getName());
-        return ResponseEntity.status(201).body(transferService.create(callerId, req));
+        return ResponseEntity.status(201)
+                .body(transferService.createIdempotent(callerId, idempotencyKey, req));
     }
 
     @GetMapping

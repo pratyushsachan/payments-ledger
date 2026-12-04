@@ -1,6 +1,7 @@
 package com.yourname.ledger.config;
 
 import com.yourname.ledger.auth.JwtAuthFilter;
+import com.yourname.ledger.idempotency.IdempotencyKeyFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,14 +12,17 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+    private final IdempotencyKeyFilter idempotencyKeyFilter;
 
-    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter, IdempotencyKeyFilter idempotencyKeyFilter) {
         this.jwtAuthFilter = jwtAuthFilter;
+        this.idempotencyKeyFilter = idempotencyKeyFilter;
     }
 
     @Bean
@@ -40,7 +44,8 @@ public class SecurityConfig {
                     res.setContentType("application/json");
                     res.getWriter().write("{\"code\":\"UNAUTHORIZED\",\"message\":\"authentication required\"}");
                 }))
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(idempotencyKeyFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }
