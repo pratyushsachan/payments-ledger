@@ -48,35 +48,17 @@ public class TransferService {
 
     @Transactional
     public TransferResponse createIdempotent(UUID callerId, String idempotencyKey, CreateTransferRequest req) {
-        String fingerprint = idempotencyService.fingerprint(
-                "POST", "/api/transfers", canonicalize(req));
+        String fingerprint = idempotencyService.fingerprint("POST", "/api/transfers", canonicalize(req));
 
-        // Try to find an existing record (with row lock so concurrent same-key requests serialize)
-        var existing = idempotencyKeyRepository.findByKeyForUpdate(idempotencyKey);
-        if (existing.isPresent()) {
-            IdempotencyKey record = existing.get();
-            if (!record.getRequestFingerprint().equals(fingerprint)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Idempotency-Key reused with different payload");
-            }
-            if (record.getStatus() == IdempotencyStatus.COMPLETED) {
-                return readStoredResponse(record);
-            }
-            if (record.getStatus() == IdempotencyStatus.IN_PROGRESS) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "request in progress");
-            }
-            // FAILED — treat as replay of the failure
-            throw new ResponseStatusException(HttpStatus.valueOf(record.getResponseStatus()),
-                    record.getResponseBody());
+        int inserted = idempotencyKeyRepository.tryInsert(
+                idempotencyKey, fingerprint, Instant.now().plus(24, ChronoUnit.HOURS));
+
+        if (inserted == 0) {
+            IdempotencyKey existing = idempotencyKeyRepository.findById(idempotencyKey)
+                    .orElseThrow(() -> new IllegalStateException("key vanished"));
+            return replayOrConflict(existing, fingerprint);
         }
 
-        // First time we see this key — insert IN_PROGRESS
-        IdempotencyKey record = new IdempotencyKey(
-                idempotencyKey, fingerprint,
-                Instant.now().plus(24, ChronoUnit.HOURS));
-        idempotencyKeyRepository.save(record);
-
-        // Validate + move money
         validate(req);
         Account from = lock(callerId, req.fromAccountId());
         Account to = lock(callerId, req.toAccountId(), true);
@@ -108,14 +90,28 @@ public class TransferService {
 
         transfer.markCompleted();
 
-        // Store the response in the idempotency record (same transaction)
-        TransferResponse response = TransferResponse.from(transfer);
+        IdempotencyKey record = idempotencyKeyRepository.findById(idempotencyKey)
+                .orElseThrow(() -> new IllegalStateException("our claim vanished"));
         try {
-            record.complete(201, objectMapper.writeValueAsString(response));
+            record.complete(201, objectMapper.writeValueAsString(TransferResponse.from(transfer)));
         } catch (Exception e) {
             throw new IllegalStateException("failed to serialize response", e);
         }
-        return response;
+
+        return TransferResponse.from(transfer);
+    }
+
+    private TransferResponse replayOrConflict(IdempotencyKey record, String fingerprint) {
+        if (!record.getRequestFingerprint().equals(fingerprint)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency-Key reused with different payload");
+        }
+        if (record.getStatus() == IdempotencyStatus.COMPLETED) {
+            return readStoredResponse(record);
+        }
+        if (record.getStatus() == IdempotencyStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "request in progress");
+        }
+        throw new ResponseStatusException(HttpStatus.valueOf(record.getResponseStatus()), record.getResponseBody());
     }
 
     private Account lock(UUID callerId, UUID accountId) {
