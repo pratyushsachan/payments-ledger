@@ -12,7 +12,7 @@ export default function Navbar() {
   }
 
   const link = (to: string, label: string) => {
-    const active = loc.pathname === to
+    const active = loc.pathname === to || (to !== '/accounts' && loc.pathname.startsWith(to))
     return (
       <Link to={to} className={active ? 'nav-item-active' : 'nav-item'}>
         {label}
@@ -34,14 +34,16 @@ export default function Navbar() {
 
         {username && (
           <>
-            {link('/accounts', 'Accounts')}
+            <div className="flex items-center gap-1">
+              {link('/accounts', 'Accounts')}
+              {link('/transfer', 'Transfer')}
+              {link('/transfers', 'History')}
+            </div>
             <div className="flex items-center gap-3 pl-4 border-l border-slate-800">
               <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-xs font-medium text-slate-300">
                 {username[0].toUpperCase()}
               </div>
-              <button onClick={onLogout} className="btn-ghost">
-                Sign out
-              </button>
+              <button onClick={onLogout} className="btn-ghost">Sign out</button>
             </div>
           </>
         )}

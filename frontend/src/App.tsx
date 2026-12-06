@@ -5,6 +5,9 @@ import Navbar from './components/Navbar'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import AccountsPage from './pages/AccountsPage'
+import TransferPage from './pages/TransferPage'
+import TransfersPage from './pages/TransfersPage'
+import TransferDetailPage from './pages/TransferDetailPage'
 
 export default function App() {
   return (
@@ -16,6 +19,9 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/accounts" element={<RequireAuth><AccountsPage /></RequireAuth>} />
+          <Route path="/transfer" element={<RequireAuth><TransferPage /></RequireAuth>} />
+          <Route path="/transfers" element={<RequireAuth><TransfersPage /></RequireAuth>} />
+          <Route path="/transfers/:id" element={<RequireAuth><TransferDetailPage /></RequireAuth>} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
