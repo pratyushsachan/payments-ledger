@@ -10,6 +10,10 @@ import com.yourname.ledger.idempotency.IdempotencyStatus;
 import com.yourname.ledger.ledger.LedgerDirection;
 import com.yourname.ledger.ledger.LedgerEntry;
 import com.yourname.ledger.ledger.LedgerEntryRepository;
+import com.yourname.ledger.psp.PspClient;
+import com.yourname.ledger.psp.PspRecord;
+import com.yourname.ledger.psp.PspRecordRepository;
+import com.yourname.ledger.psp.PspResult;
 import com.yourname.ledger.transfer.dto.CreateTransferRequest;
 import com.yourname.ledger.transfer.dto.TransferResponse;
 import org.springframework.http.HttpStatus;
@@ -31,19 +35,25 @@ public class TransferService {
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final IdempotencyService idempotencyService;
     private final ObjectMapper objectMapper;
+    private final PspClient pspClient;
+    private final PspRecordRepository pspRecordRepository;
 
     public TransferService(TransferRepository transferRepository,
                            AccountRepository accountRepository,
                            LedgerEntryRepository ledgerEntryRepository,
                            IdempotencyKeyRepository idempotencyKeyRepository,
                            IdempotencyService idempotencyService,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           PspClient pspClient,
+                           PspRecordRepository pspRecordRepository) {
         this.transferRepository = transferRepository;
         this.accountRepository = accountRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.idempotencyService = idempotencyService;
         this.objectMapper = objectMapper;
+        this.pspClient = pspClient;
+        this.pspRecordRepository = pspRecordRepository;
     }
 
     @Transactional
@@ -89,6 +99,19 @@ public class TransferService {
         }
 
         transfer.markCompleted();
+        transferRepository.save(transfer);
+        // PSP: simulate an external charge. Retries with the same pspRef dedupe at the PSP.
+        String pspRef = "psp-" + transfer.getId();
+        PspResult pspResult = pspClient.charge(pspRef, req.amountMinor(), from.getCurrency());
+
+        if (pspResult.status() == PspResult.Status.FAILED) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "psp failed");
+        }
+        if (pspResult.status() == PspResult.Status.SUCCESS) {
+            pspRecordRepository.save(new PspRecord(
+                    UUID.randomUUID(), pspRef, transfer.getId(), req.amountMinor(), "SUCCESS"));
+        }
+        // TIMEOUT: leave pending; reconciliation flags any divergence
 
         IdempotencyKey record = idempotencyKeyRepository.findById(idempotencyKey)
                 .orElseThrow(() -> new IllegalStateException("our claim vanished"));
