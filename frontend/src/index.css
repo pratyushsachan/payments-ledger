@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-slate-900/80 border border-slate-800 rounded-2xl shadow-xl backdrop-blur-sm
+           transition-all duration-300 hover:border-slate-700 hover:shadow-2xl;
+  }
+
+  .input {
+    @apply w-full bg-slate-800/60 border border-slate-700 rounded-lg px-4 py-2.5
+           text-slate-100 placeholder-slate-500 transition-all duration-200
+           focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500;
+  }
+
+  .btn-primary {
+    @apply w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium
+           rounded-lg py-2.5 transition-all duration-200
+           hover:from-emerald-400 hover:to-teal-400 hover:shadow-lg hover:shadow-emerald-500/25
+           active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply text-sm text-slate-400 transition-colors duration-200
+           hover:text-emerald-400;
+  }
+
+  .nav-item {
+    @apply px-4 py-2 rounded-lg text-sm font-medium text-slate-400
+           transition-all duration-200 hover:text-slate-100 hover:bg-slate-800/60;
+  }
+
+  .nav-item-active {
+    @apply px-4 py-2 rounded-lg text-sm font-medium text-emerald-400
+           bg-emerald-500/10 border border-emerald-500/20;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-slate-700 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-slate-600; }
