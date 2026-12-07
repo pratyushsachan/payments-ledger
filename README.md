@@ -79,7 +79,7 @@ See [`docs/AWS-DEPLOYMENT.md`](./docs/AWS-DEPLOYMENT.md) for how this maps to AW
 - Java 17
 - Maven 3.9+
 - Docker Desktop
-- Node.js 20+
+- SpringBoot
 
 ### 1. Start the database
 bash
