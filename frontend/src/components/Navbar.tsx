@@ -38,6 +38,7 @@ export default function Navbar() {
               {link('/accounts', 'Accounts')}
               {link('/transfer', 'Transfer')}
               {link('/transfers', 'History')}
+              {link('/reconciliation', 'Reconciliation')}
             </div>
             <div className="flex items-center gap-3 pl-4 border-l border-slate-800">
               <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-xs font-medium text-slate-300">
